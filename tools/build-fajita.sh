@@ -13,9 +13,8 @@ export PATH="$HOME/.local/bin:$PATH"
 . tools/fajita.env
 
 XNU_KERNEL=${XNU_KERNEL:-xnu/out/kernel.development.sweet}
-# fajita2 = SDM845 v2.1, the SoC revision this unit reports (qcom,msm-id
-# 0x141/0x20001). fajita0 is v2 and fajita1 is v1.
-DTB=${DTB:-dtb/boot_unpacked/fajita2.dtb}
+# DTB comes from fajita.env DTB_DEFAULT (equuleus: dipper0.dtb); override with DTB=...
+DTB=${DTB:-${DTB_DEFAULT:-dtb/boot_unpacked/fajita2.dtb}}
 ADT=${ADT:-shim/out/fajita.adt}
 PAYLOAD=${PAYLOAD:-shim/out/payload.bin}
 # Single CPU for now: the boot used to stop right after "vm_set_restrictions ok"
