@@ -48,7 +48,7 @@
 ### 1.5 串口 / 存储
 | 项 | 值 | 来源 |
 |---|---|---|
-| 调试串口 | `ttyMSM0`，115200，`0xA84000`（earlycon msm_geni_serial） | boot cmdline |
+| 调试串口 | 原厂 Android：`ttyMSM0` 115200，earlycon `msm_geni_serial,0xA84000`；iOS 内核 cmdline 走 `serial=3` 选串口（地址由 shim/内核硬编码），真机若无串口输出再核对 serial 编号与 UART 地址 | boot cmdline / DTB |
 | UFS | `ufshc@1d84000`（SDM845 通用） | shim/ufs.c |
 | boot 头 | v1，页 4096，内核 0x8000，ramdisk 0x1000000 | phone/boot.img |
 
