@@ -29,8 +29,10 @@
 |---|---|---|
 | 面板候选 | 1080×2248（0x438×0x8C8）为主；另有 1440×2560 备选 | DTB panel timings |
 | 触摸 IC | **Atmel mXT640U**，I2C 地址 `0x4a`，总线 `i2c@a98000` | DTB `atmel_mxt_ts_640u@4a` |
-| 触摸 IRQ GPIO | `<0x2e 0x1f 0x2008>`（中断 0x1f） | atmel,irq-gpio |
-| 触摸 RESET GPIO | `<0x2e 0x20 0x00>`（0x20） | atmel,reset-gpio |
+| 触摸 SDA/SCL | GPIO33 / GPIO34（function qup14，2 mA，bias-disable 无内部上下拉） | pinctrl-0 `<0x95>` |
+| 触摸 IRQ GPIO | GPIO31 `<0x2e 0x1f 0x2008>`（active-low edge） | atmel,irq-gpio |
+| 触摸 RESET GPIO | GPIO32 `<0x2e 0x20 0x00>`（高电平释放复位） | atmel,reset-gpio |
+| 触摸 VIO/板级电源 | GPIO23（`disp_vddio_vreg`，active high）；VDD = PM8998 L28（1.8V） | DTB vddio/vdd-supply |
 | 触摸固件 | `mXT640U2000.fw` + `mxt_640u_gov_config.fw` | DTB |
 | 候选触摸 | FocalTech `st_fts_e8.ftb` @0x49（同总线，另一版本） | DTB fts@49 |
 | 屏下指纹 | Goodix `@a9c000`，IRQ `<0x2e 0x79 0x00>`（非触摸） | DTB |
@@ -61,23 +63,25 @@ fajita 原值备份为 `repo/tools/fajita.env.orig`。引擎 build 时会从 `fa
 已写入 equuleus 值：
 - [x] FB_BASE / FB_SIZE / FB_BLOCK / FB_OFFSET：与 fajita 相同（`0x9d400000` / 36 MiB / `0x9c000000` / `0x1400000`），沿用；
 - [x] 面板分辨率/stride：1080×2248，stride 4320（bpp 32，a8r8g8b8）；
-- [x] 触摸：I2C `0xa98000`（SE11）、地址 `0x4a`、IRQ GPIO 31、RESET GPIO 32、VIO GPIO 23、VDD LDO 28（Atmel mXT640U）；
+- [x] 触摸：I2C `0xa98000`（QUPv3 wrapper1 slave6）、地址 `0x4a`、IRQ GPIO 31、RESET GPIO 32、SDA/SCL GPIO33/34、VIO GPIO 23、VDD LDO 28（Atmel mXT640U）；
 - [x] 按键：PMIC pon 映射（电源 0x74 / 音量+ 0x72 / 音量- 0x73）；
 - [x] DTB 默认：`dtb/boot_unpacked/dipper0.dtb`；
 - [x] RAM_HIGH：6GB 版，BASE `0x100000000`，SIZE 临时 `0x80000000`（约 2 GiB）；**真机 live FDT 读 memory 节点 size 后回填**。
 
-### 2.2 引导镜像 / shim（✅ 帧缓冲尺寸已同步）
+### 2.2 引导镜像 / shim（✅ 帧缓冲尺寸已同步；✅ 离线打包链路已跑通）
 - [x] `shim/console.h`：FB_H 2340→2248（FB_W/STRIDE/BASE 不变）；
 - [x] `shim/loader.c`：Video 字段取自 console.h，随上一项生效；
 - [x] `tools/mkadt.py`：FB_H 2340→2248；GICD/GICR/UFS/IMEM 为 SDM845 通用值；
 - [x] 早期 fb 调试补丁 `0010`/`0012`：EARLY_HEIGHT 2340→2248；
 - [x] 显示补丁 `0061`：fLogicalH/fOffY/注释 2340→2248；
+- [x] **离线打包验证（2026-12-12）**：`tools/build-fajita.sh` 全链路跑通，产物 `repo/shim/out/shim-boot.img`，解包校验 ramdisk==payload.bin，header v1（stock fajita 布局），kernel/ramdisk 偏移符合 build.sh v1 分支；
+- [ ] **镜像体积超 boot 分区（待真机阶段决策）**：shim-boot.img ≈ **86.66 MiB**，payload ≈ 86.15 MiB（内核 17.34 + gmem 0.2 + arena 64 + pte 2），而 boot 分区仅 64 MiB。arena 64 MiB 是 Metal 客户端缓冲池（启动后 UI 需要，不能离线随意裁剪）。可选方向：① 先用 `fastboot boot` 内存引导不落分区；② 按真机分区裁剪 arena/pte；③ 扩大 boot 分区。**当前阶段不刷**；
 - [ ] 待真机：ABL 对 boot 头版本/DTB 布局的接受情况；显存/splash 保留区是否被固件改写；
 - [ ] 串口 earlycon `0xA84000` 写入 shim/boot 命令行（核对现有 cmdline 是否已带）。
 
 ### 2.3 内核 / 驱动层（XNU 侧，硬编码在补丁里）— Atmel 驱动待真机协议校准
 - [ ] **触摸驱动最大缺口**：补丁仅支持 Goodix(`TOUCH_GOODIX=1`) 和 FocalTech(`TOUCH_FTS=2`)，**完全没有 Atmel/mXT640U 驱动**。真机主触摸是 Atmel @0x4a（FTS @0x49 为备选版本）。
-  - 总线差异：触摸在 **SE11（`a98000`，XO 0x68）**，现有框架时钟用 **SE7（`a84000`，RCG 0x18148）**；GCC 分支/RCM 地址需从真机固件或 mainline SDM845 时钟驱动提取，DTB 给不出；
+  - 总线/时钟差异：触摸在 wrapper1 slave6（`a98000`，se-clk ID 0x68=104），mainline `gcc-sdm845.c` 对应 **RCG(cmd_rcgr)=0x18738**、branch halt/BCR=**0x18734**；GCC_VOTE `0x5200c`（wrapper1 AHB）沿用。现有框架用 wrap1_s1（RCG 0x18148/BCR 0x18144），0090 RMI4 用 wrap1_s4（0x184d8/0x184d4），表已用这两条反证正确；
   - maXTouch 对象协议（PDT 扫描、T6 命令/状态、T8 采集、T9 多指上报包的 x/y 偏移与 status 位）必须上电后读真机 PDT/上报帧校准，本地无法确定；
   - 0090 RMI4 补丁、0098 RMI2 为 fajita 专有分支（2340/0x20/GPIO125 等），未在 equuleus 启用，暂不改动。
 - [ ] PMIC 按键驱动 `0089`：按 SPMI PPID 探测，equuleus pon 键映射需真机 keyprobe 确认；
@@ -89,7 +93,7 @@ fajita 原值备份为 `repo/tools/fajita.env.orig`。引擎 build 时会从 `fa
 - [ ] 实际点亮面板分辨率与 bpp；
 - [ ] ABL 对 boot 头版本/DTB 布局的接受情况；
 - [ ] 显存/splash 保留区是否被固件改写；
-- [ ] Atmel PDT 对象表、T9 上报帧格式、SE11 时钟分支地址。
+- [ ] Atmel PDT 对象表、T9 上报帧格式（RCG/BCR 偏移已定为 0x18738/0x18734，待真机时钟使能后复核）。
 
 ## 3. 安全约束
 - 适配完成前**不要刷镜像**：会擦 userdata，且板级未接通大概率不亮屏；
