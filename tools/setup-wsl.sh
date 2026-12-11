@@ -44,7 +44,7 @@ sudo apt install -y \
 	python3 python3-pip \
 	gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu cpio \
 	flex bison libssl-dev libelf-dev bc dwarves libncurses-dev \
-	hfsprogs rsync android-sdk-libsparse-utils \
+	hfsplus rsync android-sdk-libsparse-utils \
 	libfuse3-dev libbz2-dev zlib1g-dev libattr1-dev cmake file
 
 # Optional: GitHub CLI for the macOS kernel workflow. Not fatal if absent.

@@ -32,9 +32,9 @@ SOC_BASE = 0x01000000
 
 GICD, GICD_SIZE = 0x17a00000, 0x10000
 GICR, GICR_SIZE = 0x17a60000, 0x100000
-FB, FB_SIZE = 0x9d400000, 0x02400000       # fajita cont_splash_region
+FB, FB_SIZE = 0x9d400000, 0x02400000       # equuleus cont_splash_region
 SWEET_ECID = 0x5357454554000001  # 'SWEET' + 1, synthetic
-FB_W, FB_H, FB_STRIDE = 1080, 2340, 1080 * 4
+FB_W, FB_H, FB_STRIDE = 1080, 2248, 1080 * 4
 # Internal UFS host (ufshc@1d84000 "ufs_mem"); QEMU virt has none
 UFS, UFS_SIZE = 0x01d84000, 0x3000
 TIMEBASE = 19200000
@@ -191,7 +191,7 @@ def build(seed=None, qemu=False, highmem=False, mem_size=None):
         # MobileGestalt's screen class: display-scale (u32, default 0) comes
         # from /chosen, the pixel size from IOMobileFramebuffer. Scale 0 makes
         # SpringBoard's FBSDisplayMode "infxinf@0x" invalid. The panel is
-        # 1080x2340 but iOS is presented the iPhone X's 1125x2436 @3x.
+        # 1080x2248 but iOS is presented the iPhone X's 1125x2436 @3x.
         ('display-scale', u32(3)),
         # XNU derives IOPlatformUUID (gethostuuid) from these on arm; without
         # them CFPreferences cannot use kCFPreferencesCurrentHost (no ByHost

@@ -1,0 +1,104 @@
+# equuleus（小米8屏幕指纹版 / M1807E8A）iOS 移植适配清单
+
+> 基座仓库：`edi194/ios-fajita`（一加 6T / fajita，SDM845）。
+> 真机：小米8UD **equuleus**，SDM845，fastboot `product: equuleus`，型号 M1807E8A。
+> 内核：`xnu/kernel.development.sweet`（Mach-O arm64，17.3MB，fajita 基座，已编出）。
+
+## 1. 已核对板级参数（来自原厂 boot.img / DTB）
+
+### 1.1 SoC / 板型匹配
+| 项 | 值 | 来源 |
+|---|---|---|
+| SoC | Qualcomm SDM845 | DTB compatible `qcom,sdm845` |
+| `qcom,msm-id` | `0x141 0x20001`（v2.1） | 真机 DTB #0 |
+| `qcom,board-id` | `0x47 0x00` | 真机 DTB #0 |
+| 匹配 DTB | `dipper0.dtb`（Equuleus P1 v2.1） | msm-id + board-id 双匹配 |
+| 备选 Equuleus DTB | 23 MP v2 / 27 P0 v2 / 31 P0 v2.1 / 45 MP v2.1 / 54 P1 v2 | board-id 不同，仅参考 |
+
+### 1.2 内存 / 显存（cont_splash）
+| 项 | 值 | 备注 |
+|---|---|---|
+| cont_splash 基址 | `0x9d400000` | 与 fajita 相同 |
+| cont_splash 大小 | `0x02400000`（36 MiB） | 与 fajita 相同 |
+| FB 块基址 | `0x9c000000`（32 MiB 块） | FB_OFFSET = 0x1400000 |
+| 预留区 | 0x85700000 起，hyp/xbl/qsee/camera/adsp/modem/slpi 等 | 见 reserved-memory 节点 |
+| 4G 以上可用 RAM | 需在真机 live FDT 实测（fajita 为 0x100000000 起 5.95GiB） | 待 ABL 引导后读 |
+
+### 1.3 屏幕 / 触摸
+| 项 | 值 | 来源 |
+|---|---|---|
+| 面板候选 | 1080×2248（0x438×0x8C8）为主；另有 1440×2560 备选 | DTB panel timings |
+| 触摸 IC | **Atmel mXT640U**，I2C 地址 `0x4a`，总线 `i2c@a98000` | DTB `atmel_mxt_ts_640u@4a` |
+| 触摸 IRQ GPIO | `<0x2e 0x1f 0x2008>`（中断 0x1f） | atmel,irq-gpio |
+| 触摸 RESET GPIO | `<0x2e 0x20 0x00>`（0x20） | atmel,reset-gpio |
+| 触摸固件 | `mXT640U2000.fw` + `mxt_640u_gov_config.fw` | DTB |
+| 候选触摸 | FocalTech `st_fts_e8.ftb` @0x49（同总线，另一版本） | DTB fts@49 |
+| 屏下指纹 | Goodix `@a9c000`，IRQ `<0x2e 0x79 0x00>`（非触摸） | DTB |
+
+### 1.4 PMIC / 按键
+| 项 | 值 | 来源 |
+|---|---|---|
+| PMIC | **PM8998**，SPMI `@c440000` | DTB `qcom,spmi-pmic-arb` |
+| 电源键 | pon_1，`linux,code=0x74`（KEY_POWER） | qcom,qpnp-power-on |
+| 音量+ | pon_2，`linux,code=0x72`（KEY_VOLUMEUP） | qcom,pon-type=0x01 |
+| 音量- | pon_3，`linux,code=0x73`（KEY_VOLUMEDOWN） | qcom,pon-type=0x03 |
+
+### 1.5 串口 / 存储
+| 项 | 值 | 来源 |
+|---|---|---|
+| 调试串口 | `ttyMSM0`，115200，`0xA84000`（earlycon msm_geni_serial） | boot cmdline |
+| UFS | `ufshc@1d84000`（SDM845 通用） | shim/ufs.c |
+| boot 头 | v1，页 4096，内核 0x8000，ramdisk 0x1000000 | phone/boot.img |
+
+## 2. 适配缺口（相对 fajita 基座要改的点）
+
+> 真机规格：**6GB LPDDR4X + 128GB UFS**（用户确认）；面板 1080×2248（402ppi）。
+
+### 2.1 设备参数文件（✅ 已落盘 2026-12-12）
+产物：`repo/tools/dipper.env`（人工核对版），并已覆盖回 `repo/tools/fajita.env`（build 真正读取的模板）；
+fajita 原值备份为 `repo/tools/fajita.env.orig`。引擎 build 时会从 `fajita.env` 重新生成 `dipper.env`，自动项覆盖、其余沿用模板。
+
+已写入 equuleus 值：
+- [x] FB_BASE / FB_SIZE / FB_BLOCK / FB_OFFSET：与 fajita 相同（`0x9d400000` / 36 MiB / `0x9c000000` / `0x1400000`），沿用；
+- [x] 面板分辨率/stride：1080×2248，stride 4320（bpp 32，a8r8g8b8）；
+- [x] 触摸：I2C `0xa98000`（SE11）、地址 `0x4a`、IRQ GPIO 31、RESET GPIO 32、VIO GPIO 23、VDD LDO 28（Atmel mXT640U）；
+- [x] 按键：PMIC pon 映射（电源 0x74 / 音量+ 0x72 / 音量- 0x73）；
+- [x] DTB 默认：`dtb/boot_unpacked/dipper0.dtb`；
+- [x] RAM_HIGH：6GB 版，BASE `0x100000000`，SIZE 临时 `0x80000000`（约 2 GiB）；**真机 live FDT 读 memory 节点 size 后回填**。
+
+### 2.2 引导镜像 / shim（✅ 帧缓冲尺寸已同步）
+- [x] `shim/console.h`：FB_H 2340→2248（FB_W/STRIDE/BASE 不变）；
+- [x] `shim/loader.c`：Video 字段取自 console.h，随上一项生效；
+- [x] `tools/mkadt.py`：FB_H 2340→2248；GICD/GICR/UFS/IMEM 为 SDM845 通用值；
+- [x] 早期 fb 调试补丁 `0010`/`0012`：EARLY_HEIGHT 2340→2248；
+- [x] 显示补丁 `0061`：fLogicalH/fOffY/注释 2340→2248；
+- [ ] 待真机：ABL 对 boot 头版本/DTB 布局的接受情况；显存/splash 保留区是否被固件改写；
+- [ ] 串口 earlycon `0xA84000` 写入 shim/boot 命令行（核对现有 cmdline 是否已带）。
+
+### 2.3 内核 / 驱动层（XNU 侧，硬编码在补丁里）— Atmel 驱动待真机协议校准
+- [ ] **触摸驱动最大缺口**：补丁仅支持 Goodix(`TOUCH_GOODIX=1`) 和 FocalTech(`TOUCH_FTS=2`)，**完全没有 Atmel/mXT640U 驱动**。真机主触摸是 Atmel @0x4a（FTS @0x49 为备选版本）。
+  - 总线差异：触摸在 **SE11（`a98000`，XO 0x68）**，现有框架时钟用 **SE7（`a84000`，RCG 0x18148）**；GCC 分支/RCM 地址需从真机固件或 mainline SDM845 时钟驱动提取，DTB 给不出；
+  - maXTouch 对象协议（PDT 扫描、T6 命令/状态、T8 采集、T9 多指上报包的 x/y 偏移与 status 位）必须上电后读真机 PDT/上报帧校准，本地无法确定；
+  - 0090 RMI4 补丁、0098 RMI2 为 fajita 专有分支（2340/0x20/GPIO125 等），未在 equuleus 启用，暂不改动。
+- [ ] PMIC 按键驱动 `0089`：按 SPMI PPID 探测，equuleus pon 键映射需真机 keyprobe 确认；
+- [ ] UFS / 存储读取、USB（dwc3 `a600000`）后续适配；
+- [ ] 内核当前为 fajita 设备树配置，需补 equuleus 板级描述。
+
+### 2.4 待真机实测（本地无法确定）
+- [ ] 4G 以上可用 RAM 区间与大小（live FDT memory 节点，6GB 版 high 段预计到 0x180000000 之前）；
+- [ ] 实际点亮面板分辨率与 bpp；
+- [ ] ABL 对 boot 头版本/DTB 布局的接受情况；
+- [ ] 显存/splash 保留区是否被固件改写；
+- [ ] Atmel PDT 对象表、T9 上报帧格式、SE11 时钟分支地址。
+
+## 3. 安全约束
+- 适配完成前**不要刷镜像**：会擦 userdata，且板级未接通大概率不亮屏；
+- 小米 ABL 不支持 `fastboot fetch`；MIUI Recovery 仅 sideload，`adb shell` 被关闭，分区读取需从原厂 ROM 包解包；
+- 手机当前 bootloader 名 `xnuloader`（非原厂 ABL），读不出原厂分区变量。
+
+## 4. 本地文件位置
+- 原厂 boot：`phone/boot.img`（45.3MB，v1，64 DTB）
+- 匹配 DTB：`repo/dtb/boot_unpacked/dipper0.dtb`；反编译 `dtb/eq0/equuleus-p1-v2.1.dts`
+- 全量 DTS 缓存：`dtb/dipper.dts`
+- 内核产物：`xnu/kernel.development.sweet`、`xnu/buildtree/buildtree.tgz`、`xnu/kdk-libs/`
+- 排查脚本：`lib/probe-dtb.sh`、`probe-eq-dtb.sh`、`parse_boot.py`、`parse_fdt.py`、`count_fdt.py`
