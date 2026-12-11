@@ -83,6 +83,20 @@ fajita 原值备份为 `repo/tools/fajita.env.orig`。引擎 build 时会从 `fa
 - [ ] **触摸驱动最大缺口**：补丁仅支持 Goodix(`TOUCH_GOODIX=1`) 和 FocalTech(`TOUCH_FTS=2`)，**完全没有 Atmel/mXT640U 驱动**。真机主触摸是 Atmel @0x4a（FTS @0x49 为备选版本）。
   - 总线/时钟差异：触摸在 wrapper1 slave6（`a98000`，se-clk ID 0x68=104），mainline `gcc-sdm845.c` 对应 **RCG(cmd_rcgr)=0x18738**、branch halt/BCR=**0x18734**；GCC_VOTE `0x5200c`（wrapper1 AHB）沿用。现有框架用 wrap1_s1（RCG 0x18148/BCR 0x18144），0090 RMI4 用 wrap1_s4（0x184d8/0x184d4），表已用这两条反证正确；
   - maXTouch 对象协议（PDT 扫描、T6 命令/状态、T8 采集、T9 多指上报包的 x/y 偏移与 status 位）必须上电后读真机 PDT/上报帧校准，本地无法确定；
+  - **Atmel 分支落地对照表**（现有 0060 框架硬编码 → 真机值；时钟/GPIO 在补丁 `#define` 里，改 env 不生效）：
+
+    | 项 | 现有框架（fajita） | equuleus 真机 |
+    |---|---|---|
+    | SE/I2C 基址 `TOUCH_SE_PA` | `0xa84000` | `0xa98000` |
+    | RCG `TOUCH_RCG` | `0x18148`（wrap1_s1） | `0x18738`（wrap1_s6） |
+    | branch halt/BCR | `0x18144`（branches 末项） | `0x18734` |
+    | SDA/SCL GPIO | 6 / 7 | 33 / 34 |
+    | IRQ GPIO | 9 | 31 |
+    | RESET GPIO | 8 | 32 |
+    | VIO/板级电源 GPIO | 90（VDD） | 23（VIO；VDD 走 PM8998 L28） |
+    | 探测从地址 | Goodix `0x5d` / FTS `0x38` | Atmel `0x4a`（备选 FTS `0x49`） |
+    | 驱动函数 | `touch_goodix` / `touch_focaltech` | 新增 `touch_atmel`（maXTouch 对象协议） |
+
   - 0090 RMI4 补丁、0098 RMI2 为 fajita 专有分支（2340/0x20/GPIO125 等），未在 equuleus 启用，暂不改动。
 - [ ] PMIC 按键驱动 `0089`：按 SPMI PPID 探测，equuleus pon 键映射需真机 keyprobe 确认；
 - [ ] **Adreno 630 GPU 固件缺失**：本机/仓库暂无 `a630_gmu.bin`、`a630_sqe.fw`、`a630_zap.mdt`/`a630_zap.b02`；打包时 gmem/arena/pte 用零填充自动生成，SQE/zap 仅告警。需从原厂 MIUI 系统镜像 `/firmware/adreno`（或 mainline 固件包）提取后放入 `~/gpu-fw/`，否则 CP/Metal 无法取微码；
