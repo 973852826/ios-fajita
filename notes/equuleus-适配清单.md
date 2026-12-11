@@ -85,6 +85,7 @@ fajita 原值备份为 `repo/tools/fajita.env.orig`。引擎 build 时会从 `fa
   - maXTouch 对象协议（PDT 扫描、T6 命令/状态、T8 采集、T9 多指上报包的 x/y 偏移与 status 位）必须上电后读真机 PDT/上报帧校准，本地无法确定；
   - 0090 RMI4 补丁、0098 RMI2 为 fajita 专有分支（2340/0x20/GPIO125 等），未在 equuleus 启用，暂不改动。
 - [ ] PMIC 按键驱动 `0089`：按 SPMI PPID 探测，equuleus pon 键映射需真机 keyprobe 确认；
+- [ ] **Adreno 630 GPU 固件缺失**：本机/仓库暂无 `a630_gmu.bin`、`a630_sqe.fw`、`a630_zap.mdt`/`a630_zap.b02`；打包时 gmem/arena/pte 用零填充自动生成，SQE/zap 仅告警。需从原厂 MIUI 系统镜像 `/firmware/adreno`（或 mainline 固件包）提取后放入 `~/gpu-fw/`，否则 CP/Metal 无法取微码；
 - [ ] UFS / 存储读取、USB（dwc3 `a600000`）后续适配；
 - [ ] 内核当前为 fajita 设备树配置，需补 equuleus 板级描述。
 
