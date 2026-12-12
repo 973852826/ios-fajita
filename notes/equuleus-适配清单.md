@@ -74,8 +74,8 @@ fajita 原值备份为 `repo/tools/fajita.env.orig`。引擎 build 时会从 `fa
 - [x] `tools/mkadt.py`：FB_H 2340→2248；GICD/GICR/UFS/IMEM 为 SDM845 通用值；
 - [x] 早期 fb 调试补丁 `0010`/`0012`：EARLY_HEIGHT 2340→2248；
 - [x] 显示补丁 `0061`：fLogicalH/fOffY/注释 2340→2248；
-- [x] **离线打包验证（2026-12-12）**：`tools/build-fajita.sh` 全链路跑通，产物 `repo/shim/out/shim-boot.img`，解包校验 ramdisk==payload.bin，header v1（stock fajita 布局），kernel/ramdisk 偏移符合 build.sh v1 分支；
-- [ ] **镜像体积超 boot 分区（待真机阶段决策）**：shim-boot.img ≈ **86.66 MiB**，payload ≈ 86.15 MiB（内核 17.34 + gmem 0.2 + arena 64 + pte 2），而 boot 分区仅 64 MiB。arena 64 MiB 是 Metal 客户端缓冲池（启动后 UI 需要，不能离线随意裁剪）。可选方向：① 先用 `fastboot boot` 内存引导不落分区；② 按真机分区裁剪 arena/pte；③ 扩大 boot 分区。**当前阶段不刷**；
+- [x] **离线打包验证（2026-12-12）**：`tools/build-fajita.sh` 全链路跑通，产物 `repo/shim/out/shim-boot.img`（86,695,936 字节 ≈ 82.68 MiB），payload/ramdisk 86,186,160 字节（82.19 MiB），解包校验 ramdisk==payload.bin，header v1（stock fajita 布局），kernel/ramdisk 偏移符合 build.sh v1 分支。本次 GMU/SQE/zap 固件已进入 gmem（`verify-gmem.sh` 校验 mdt/b02 与分片逐字节一致）；
+- [ ] **镜像体积超 boot 分区（待真机阶段决策）**：shim-boot.img ≈ **82.68 MiB**，payload ≈ 82.19 MiB（内核 16.54 + gmem 0.20 + arena 64 + pte 2），而 boot 分区仅 64 MiB。arena 64 MiB 是 Metal 客户端缓冲池（启动后 UI 需要，不能离线随意裁剪）。可选方向：① 先用 `fastboot boot` 内存引导不落分区；② 按真机分区裁剪 arena/pte；③ 扩大 boot 分区。**当前阶段不刷**；
 - [ ] 待真机：ABL 对 boot 头版本/DTB 布局的接受情况；显存/splash 保留区是否被固件改写；
 - [ ] 串口 earlycon `0xA84000` 写入 shim/boot 命令行（核对现有 cmdline 是否已带）。
 
@@ -99,7 +99,12 @@ fajita 原值备份为 `repo/tools/fajita.env.orig`。引擎 build 时会从 `fa
 
   - 0090 RMI4 补丁、0098 RMI2 为 fajita 专有分支（2340/0x20/GPIO125 等），未在 equuleus 启用，暂不改动。
 - [ ] PMIC 按键驱动 `0089`：按 SPMI PPID 探测，equuleus pon 键映射需真机 keyprobe 确认；
-- [ ] **Adreno 630 GPU 固件缺失**：本机/仓库暂无 `a630_gmu.bin`、`a630_sqe.fw`、`a630_zap.mdt`/`a630_zap.b02`；打包时 gmem/arena/pte 用零填充自动生成，SQE/zap 仅告警。需从原厂 MIUI 系统镜像 `/firmware/adreno`（或 mainline 固件包）提取后放入 `~/gpu-fw/`，否则 CP/Metal 无法取微码；
+- [x] **Adreno 630 GPU 固件（已离线收集，待真机验证）**：来源为云主机 `eq/rootfs.ext4` 的 `/usr/lib/firmware/qcom/` 一套合并 ELF（与本地 `D:\equuleus-linux\hackios\a630.tar.gz` 同源）。本机/云主机均无完整 MIUI vendor 镜像，boot 分区只含内核+DTB、不含 GPU fw。产物在 WSL `~/gpu-fw/`，备份 `mi8-ios/gpu-fw/`（不进 git）：
+  - `a630_gmu.bin` **32768B**（与原厂记录一致）；
+  - `a630_sqe.fw` **31980B**（原厂记录 32136B，版本略有出入，待真机核对）；
+  - `a630_zap.mdt` **6684B** + `a630_zap.b02` **1968B**（由合并 ELF 离线重建原厂 MDT 分片）。
+  - 拆分依据：合并 ELF 共 3 个 phdr —— NULL / HASH(0x1988B) / PT_LOAD(0x7b0B, paddr 0x5000, reloc)；`mdt` = ELF 头+phdr 表+HASH 段，`b02` = PT_LOAD 段。重建脚本 `lib/split-zap.sh`，校验脚本 `lib/verify-zap.sh`（ELF32 LE、phnum 3、LOAD 跨度 0x1000 ≤ 0x2000 carve-out）。
+  - **遗留风险**：zap 分片是离线重建、非原厂 mdt 原件；Secure world `INIT_IMAGE`/`AUTH_AND_RESET` 对 HASH 段完整性的校验，需真机启动后看 stage 7c（`zap=1`）日志确认。SQE 与 GMU/zap 的固件版本一致性也待真机核对。
 - [ ] UFS / 存储读取、USB（dwc3 `a600000`）后续适配；
 - [ ] 内核当前为 fajita 设备树配置，需补 equuleus 板级描述。
 
