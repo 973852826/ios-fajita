@@ -381,6 +381,14 @@ void shim_main(uint64_t dtb)
 	con_clear(RED);
 	con_str("SHIM", "fajita milestone 4: xnu loader");
 	con_skip();
+#ifdef SHIM_SELFTEST
+	/* Diagnosis: paint the screen and stop. Do not load XNU, probe UFS, or
+	 * touch the MMU. If the panel shows red/this text, the bootloader runs
+	 * the shim and the FB path works; if it stays on the bootloader image,
+	 * the loader never executed or the FB write is not reflected. */
+	for (;;)
+		__asm__ volatile("wfe");
+#endif
 	tree = fdt_locate(dtb);
 	con_hex("DTB abl", dtb);
 	con_hex("DTB used", tree);

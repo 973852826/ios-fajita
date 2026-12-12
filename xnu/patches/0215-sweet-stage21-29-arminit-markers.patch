@@ -1,0 +1,60 @@
+diff --git a/osfmk/arm/arm_init.c b/osfmk/arm/arm_init.c
+--- a/osfmk/arm/arm_init.c
++++ b/osfmk/arm/arm_init.c
+@@ -592,7 +592,9 @@
+ 		(void)switch_to_serial_console(); /* Switch into serial mode from video console */
+ 		disableConsoleOutput = FALSE;     /* Allow printfs to happen */
+ 	}
++	sweet_early_mark(21, "before PE_create_console");
+ 	PE_create_console();
++	sweet_early_mark(22, "after PE_create_console");
+ 
+ 	/* setup console output */
+ 	PE_init_printf(FALSE);
+@@ -606,6 +608,7 @@
+ 	cpu_machine_idle_init(TRUE);
+ 
+ 	PE_init_platform(TRUE, &BootCpuData);
++	sweet_early_mark(23, "after PE_init_platform");
+ 
+ #if __arm64__
+ 	extern bool cpu_config_correct;
+@@ -618,10 +621,12 @@
+ #if APPLE_ARM64_ARCH_FAMILY
+ 	configure_late_apple_regs();
+ #endif
++	sweet_early_mark(24, "after pio/late regs");
+ 
+ #endif
+ 
+ 	cpu_timebase_init(TRUE);
++	sweet_early_mark(25, "after timebase init");
+ 
+ #if KPERF
+ 	/* kptimer_curcpu_up() must be called after cpu_timebase_init */
+@@ -629,7 +634,9 @@
+ #endif /* KPERF */
+ 
+ 	PE_init_cpu();
++	sweet_early_mark(26, "after PE_init_cpu");
+ 	fiq_context_init(TRUE);
++	sweet_early_mark(27, "after fiq_context_init");
+ 
+ 
+ #if HIBERNATION
+@@ -658,6 +665,7 @@
+ 
+ 	gDramBase = *dram_base;
+ 	gDramSize = *dram_size;
++	sweet_early_mark(28, "after dram lookup");
+ 
+ 	/*
+ 	 * Initialize the stack protector for all future calls
+@@ -671,6 +679,7 @@
+ 	 * against string vulnerabilities
+ 	 */
+ 	__stack_chk_guard &= ~(0xFFULL << 8);
++	sweet_early_mark(29, "before machine_startup");
+ 	machine_startup(args);
+ }
+ 
