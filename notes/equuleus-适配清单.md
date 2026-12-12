@@ -115,6 +115,14 @@ fajita 原值备份为 `repo/tools/fajita.env.orig`。引擎 build 时会从 `fa
 - [ ] 显存/splash 保留区是否被固件改写；
 - [ ] Atmel PDT 对象表、T9 上报帧格式（RCG/BCR 偏移已定为 0x18738/0x18734，待真机时钟使能后复核）。
 
+### 2.5 真机内存引导探活记录（2026-12-12，首次 `fastboot boot`）
+- 镜像 `shim-boot.img` 86,695,936 字节（≈82.68 MiB），sha256 `271D0DC25BB9BFC8AB425AA33AC2ED3404E9743ABABF9EAC29345C7A857DC897`。**仅内存引导、未刷写任何分区**（`fastboot boot` 不落盘）。
+- fastboot 侧：`Sending 'boot.img' (84664 KB) OKAY 2.047s`、`Booting OKAY 0.069s` —— bootloader（xnuloader）接受了镜像并交出控制权；内存引导不受 64 MiB 分区容量限制，下载阶段未报错。
+- 引导后约 25 s：设备脱离 fastboot；`adb devices` 空，USB 总线无 Android/ADB/9008 设备；随后自动复位回到 fastboot（`91a0bd02`）。
+- **判断**：内核早期未能跑起来（panic 或卡死 → 看门狗/复位回 bootloader）。与离线预判卡点一致：内存 high 段仍是占位值、UFS 根挂载链路未通、GPU zap 固件未真机验证、USB 未适配。
+- **诊断缺口**：本机无 TTL 串口线、adb 不通，电脑侧抓不到内核停在哪一行。下一步需接串口（ttyMSM0 `0xA84000`，115200）或目视面板早期日志，定位首个失败阶段（GIC/时钟/UFS/GPU zap）。
+- 设备已安全回到 fastboot，未对分区做任何改动。
+
 ## 3. 安全约束
 - 适配完成前**不要刷镜像**：会擦 userdata，且板级未接通大概率不亮屏；
 - 小米 ABL 不支持 `fastboot fetch`；MIUI Recovery 仅 sideload，`adb shell` 被关闭，分区读取需从原厂 ROM 包解包；
